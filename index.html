@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>分数計算クイズ（小5）</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: "Hiragino Maru Gothic ProN", "Yu Gothic", -apple-system, sans-serif; background: #fdf6e3; }
+  .paper {
+    background:
+      linear-gradient(#fdf6e3, #fdf6e3),
+      repeating-linear-gradient(180deg, transparent 0 31px, rgba(220, 38, 38, 0.08) 31px 32px);
+    background-blend-mode: multiply;
+  }
+  .paper-line { border-left: 2px solid rgba(220, 38, 38, 0.35); }
+  .frac { display:inline-flex; flex-direction:column; align-items:center; line-height:1; vertical-align:middle; }
+  .frac .num, .frac .den { padding: 0 .35rem; font-weight: 700; }
+  .frac .bar { display:block; height:3px; width:100%; background:#1f2937; border-radius:2px; margin: 4px 0; }
+  .big .num, .big .den { font-size: 2.5rem; }
+  .mid .num, .mid .den { font-size: 1.5rem; }
+  .red-ink { color: #b91c1c; }
+  .red-pen { font-family: "Brush Script MT", cursive; color:#b91c1c; }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type="number"] { -moz-appearance: textfield; }
+</style>
+</head>
+<body class="paper min-h-screen text-stone-800">
+  <header class="bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 border-b-2 border-red-300 shadow-sm">
+    <div class="max-w-2xl mx-auto px-5 py-5 paper-line">
+      <h1 class="text-2xl md:text-3xl font-black red-ink">📓 分数計算クイズ</h1>
+      <p class="text-stone-600 text-sm mt-1">小5レベル ・ 加減 ・ 通分あり ・ 既約分数で回答</p>
+    </div>
+  </header>
+
+  <main class="max-w-2xl mx-auto p-4 md:p-6">
+    <!-- スタート -->
+    <section id="start" class="bg-white/80 rounded-2xl shadow-md p-6 border-2 border-amber-200">
+      <h2 class="text-lg font-bold mb-3 red-ink">難易度を選んでスタート</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <button data-level="1" class="lvl-btn px-4 py-4 rounded-xl bg-gradient-to-br from-emerald-100 to-emerald-200 border-2 border-emerald-400 hover:bg-emerald-300 font-bold text-emerald-800" aria-label="やさしい（同分母のみ）">
+          <div class="text-sm">レベル 1</div><div>やさしい（同分母）</div>
+        </button>
+        <button data-level="2" class="lvl-btn px-4 py-4 rounded-xl bg-gradient-to-br from-amber-100 to-amber-200 border-2 border-amber-400 hover:bg-amber-300 font-bold text-amber-800" aria-label="ふつう（異分母）">
+          <div class="text-sm">レベル 2</div><div>ふつう（異分母）</div>
+        </button>
+        <button data-level="3" class="lvl-btn px-4 py-4 rounded-xl bg-gradient-to-br from-rose-100 to-rose-200 border-2 border-rose-400 hover:bg-rose-300 font-bold text-rose-800" aria-label="難しい（帯分数）">
+          <div class="text-sm">レベル 3</div><div>難しい（帯分数）</div>
+        </button>
+      </div>
+
+      <h2 class="text-lg font-bold mt-6 mb-3 red-ink">📊 スコア履歴</h2>
+      <div id="history" class="space-y-2 text-sm">
+        <p id="empty-hint" class="text-stone-400 italic">まだ履歴がありません。クイズに挑戦してみよう！</p>
+      </div>
+      <button id="clear-history" class="mt-3 text-xs text-stone-400 underline hover:text-rose-500 hidden" aria-label="履歴を消去">履歴を消去</button>
+    </section>
+
+    <!-- 出題 -->
+    <section id="quiz" class="hidden bg-white/90 rounded-2xl shadow-md p-6 border-2 border-amber-200">
+      <div class="flex flex-wrap justify-between items-center text-sm mb-4">
+        <span>問題 <strong id="qi">1</strong> / 10</span>
+        <span>正解 <strong id="qc" class="text-emerald-600">0</strong></span>
+        <span>⏱ <strong id="qt">0.0s</strong></span>
+      </div>
+
+      <div class="bg-amber-50 rounded-xl p-6 text-center border-2 border-dashed border-amber-300">
+        <label class="block text-xs text-stone-500 mb-2" for="ans-num">式の答えを既約分数で入力</label>
+        <div id="problem" class="text-3xl md:text-4xl font-black flex justify-center items-center gap-3 flex-wrap"></div>
+      </div>
+
+      <div class="mt-5 flex items-center justify-center gap-2">
+        <div class="frac mid">
+          <input id="ans-int" type="number" class="w-16 text-center border-b-2 border-stone-400 bg-transparent text-xl font-bold hidden" aria-label="整数部" />
+        </div>
+        <span id="ans-int-plus" class="text-2xl font-bold hidden">+</span>
+        <div class="frac mid bg-white border-2 border-amber-300 rounded-lg px-3 py-2">
+          <input id="ans-num" type="number" class="w-20 text-center bg-transparent text-2xl font-bold" aria-label="分子" />
+          <span class="bar"></span>
+          <input id="ans-den" type="number" class="w-20 text-center bg-transparent text-2xl font-bold" aria-label="分母" />
+        </div>
+        <button id="ans-submit" class="ml-2 px-5 py-2 rounded-lg bg-red-500 text-white font-bold shadow hover:bg-red-600" aria-label="回答を送信">答え合わせ</button>
+      </div>
+      <p id="ans-hint" class="text-center text-xs text-stone-500 mt-2">既約分数で入力（例: 1/2、レベル3は 整数 + 真分数）</p>
+
+      <div id="feedback" class="mt-4 text-center font-bold text-2xl red-pen"></div>
+
+      <div class="mt-6 flex justify-between">
+        <button id="quit" class="text-sm text-stone-500 underline" aria-label="中断する">中断する</button>
+        <button id="skip" class="text-sm text-stone-500 underline" aria-label="この問題をスキップ">スキップ →</button>
+      </div>
+    </section>
+
+    <!-- 結果 -->
+    <section id="result" class="hidden bg-white/90 rounded-2xl shadow-md p-6 border-2 border-amber-200 text-center">
+      <h2 class="text-2xl font-black red-ink">採点結果</h2>
+      <div class="text-6xl font-black my-4" id="r-score">0/10</div>
+      <p id="r-meta" class="text-stone-600"></p>
+      <p id="r-stamp" class="red-pen text-3xl my-3"></p>
+      <div class="mt-4 flex gap-3 justify-center">
+        <button id="r-again" class="px-5 py-2 rounded-lg bg-red-500 text-white font-bold shadow hover:bg-red-600" aria-label="もう一度">もう一度</button>
+        <button id="r-home" class="px-5 py-2 rounded-lg bg-stone-200 font-bold hover:bg-stone-300" aria-label="ホームへ">ホームへ</button>
+      </div>
+    </section>
+  </main>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'app-factory-133-fraction-quiz-v1';
+  const $ = id => document.getElementById(id);
+  const startV = $('start'), quizV = $('quiz'), resV = $('result');
+
+  let level = 1;
+  let q = null;
+  let idx = 0, correct = 0, t0 = 0, history = [];
+  let questions = [];
+  let timerId = null;
+
+  function gcd(a,b){ a=Math.abs(a); b=Math.abs(b); while(b){ [a,b]=[b,a%b]; } return a||1; }
+  function simplify(n,d){ if(d<0){ n=-n; d=-d; } const g = gcd(n,d); return [n/g, d/g]; }
+  function addFrac(a, b){ return simplify(a[0]*b[1] + b[0]*a[1], a[1]*b[1]); }
+  function subFrac(a, b){ return simplify(a[0]*b[1] - b[0]*a[1], a[1]*b[1]); }
+
+  function randInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+
+  function makeQuestion(lvl){
+    if(lvl === 1){
+      const d = randInt(3,9);
+      let a = randInt(1,d-1), b = randInt(1,d-1);
+      const op = Math.random()<0.5 ? '+' : '-';
+      if(op==='-' && a<b) [a,b]=[b,a];
+      const ans = op==='+' ? addFrac([a,d],[b,d]) : subFrac([a,d],[b,d]);
+      return {a:[a,d], b:[b,d], op, ans, lvl:1};
+    }
+    if(lvl === 2){
+      const d1 = randInt(2,8), d2 = randInt(2,8);
+      let a = randInt(1, d1-1), b = randInt(1, d2-1);
+      const op = Math.random()<0.5 ? '+' : '-';
+      let ans = op==='+' ? addFrac([a,d1],[b,d2]) : subFrac([a,d1],[b,d2]);
+      if(ans[0] < 0){ // 負にならないよう入れ替え
+        [a,b]=[b,a]; const t=d1; ans = subFrac([a,d2],[b,t]); return {a:[a,d2],b:[b,t],op:'-',ans, lvl:2};
+      }
+      return {a:[a,d1], b:[b,d2], op, ans, lvl:2};
+    }
+    // lvl 3: 帯分数
+    const d1 = randInt(2,6), d2 = randInt(2,6);
+    const w1 = randInt(1,3), w2 = randInt(1,3);
+    const n1 = randInt(1, d1-1), n2 = randInt(1, d2-1);
+    const A = [w1*d1 + n1, d1];
+    const B = [w2*d2 + n2, d2];
+    const op = Math.random()<0.5 ? '+' : '-';
+    let ans = op==='+' ? addFrac(A,B) : subFrac(A,B);
+    if(ans[0] < 0){
+      // 入れ替え
+      const tmp = A.slice(); A[0]=B[0]; A[1]=B[1]; B[0]=tmp[0]; B[1]=tmp[1];
+      ans = subFrac(A,B);
+      return {a:A, b:B, op:'-', ans, lvl:3, mixed:{a:[w2,n2,d2], b:[w1,n1,d1]}};
+    }
+    return {a:A, b:B, op, ans, lvl:3, mixed:{a:[w1,n1,d1], b:[w2,n2,d2]}};
+  }
+
+  function fracHTML(n, d, mixed){
+    if(mixed){
+      const [w, nn, dd] = mixed;
+      return `<span class="frac mid"><span class="num"><span class="text-2xl">${w}</span><span class="text-base text-stone-500"> +</span></span></span>` +
+             `<span class="frac big"><span class="num">${nn}</span><span class="bar"></span><span class="den">${dd}</span></span>`;
+    }
+    return `<span class="frac big"><span class="num">${n}</span><span class="bar"></span><span class="den">${d}</span></span>`;
+  }
+
+  function renderProblem(){
+    const p = $('problem');
+    let html = '';
+    if(q.mixed){
+      html += fracHTML(q.a[0], q.a[1], q.mixed.a);
+    }else{
+      html += fracHTML(q.a[0], q.a[1]);
+    }
+    html += `<span class="text-3xl px-2">${q.op}</span>`;
+    if(q.mixed){
+      html += fracHTML(q.b[0], q.b[1], q.mixed.b);
+    }else{
+      html += fracHTML(q.b[0], q.b[1]);
+    }
+    html += `<span class="text-3xl px-2">=</span><span class="text-3xl text-stone-400">?</span>`;
+    p.innerHTML = html;
+  }
+
+  function showQuestion(){
+    q = questions[idx];
+    renderProblem();
+    $('qi').textContent = idx+1;
+    $('qc').textContent = correct;
+    $('feedback').textContent = '';
+    $('ans-num').value = ''; $('ans-den').value = ''; $('ans-int').value = '';
+    if(q.lvl === 3){
+      $('ans-int').classList.remove('hidden');
+      $('ans-int-plus').classList.remove('hidden');
+    }else{
+      $('ans-int').classList.add('hidden');
+      $('ans-int-plus').classList.add('hidden');
+    }
+    $('ans-num').focus();
+    t0 = performance.now();
+    if(timerId) clearInterval(timerId);
+    timerId = setInterval(()=>{
+      $('qt').textContent = ((performance.now()-t0)/1000).toFixed(1) + 's';
+    }, 100);
+  }
+
+  function checkAnswer(){
+    const num = parseInt($('ans-num').value, 10);
+    const den = parseInt($('ans-den').value, 10);
+    const intP = q.lvl===3 ? (parseInt($('ans-int').value, 10) || 0) : 0;
+    if(isNaN(num) || isNaN(den) || den===0){
+      $('feedback').textContent = '？ 数値を入力してね';
+      return;
+    }
+    // 既約チェック
+    const [sn, sd] = simplify(num, den);
+    if(sn !== num || sd !== den){
+      $('feedback').textContent = '× 既約分数にしてね';
+      return;
+    }
+    let userTotal = [num, den];
+    if(q.lvl===3) userTotal = simplify(intP*den + num, den);
+    const [an, ad] = q.ans;
+    if(timerId) clearInterval(timerId);
+    if(userTotal[0]*ad === an*userTotal[1]){
+      correct++;
+      $('feedback').textContent = '◯ 正解！';
+      $('feedback').className = 'mt-4 text-center font-bold text-3xl red-pen';
+    }else{
+      const ansStr = q.lvl===3 && Math.abs(an) >= ad
+        ? `${Math.trunc(an/ad)} + ${Math.abs(an%ad)}/${ad}`
+        : `${an}/${ad}`;
+      $('feedback').textContent = `× 正解は ${ansStr}`;
+      $('feedback').className = 'mt-4 text-center font-bold text-2xl red-pen';
+    }
+    setTimeout(next, 1100);
+  }
+
+  function next(){
+    idx++;
+    if(idx >= questions.length){ finish(); return; }
+    showQuestion();
+  }
+
+  function startQuiz(lvl){
+    level = lvl;
+    questions = Array.from({length:10}, ()=> makeQuestion(lvl));
+    idx = 0; correct = 0;
+    startV.classList.add('hidden');
+    resV.classList.add('hidden');
+    quizV.classList.remove('hidden');
+    showQuestion();
+  }
+
+  function finish(){
+    if(timerId) clearInterval(timerId);
+    quizV.classList.add('hidden');
+    resV.classList.remove('hidden');
+    const total = questions.length;
+    const elapsed = ((performance.now()-t0)/1000); // 最後の問題分は誤差容認
+    $('r-score').textContent = `${correct}/${total}`;
+    const avg = (elapsed / Math.max(idx,1)).toFixed(1);
+    $('r-meta').textContent = `正答率 ${Math.round(correct/total*100)}% ・ 平均回答時間 ${avg}s ・ レベル${level}`;
+    let stamp = 'ようがんばりました';
+    if(correct===total) stamp = 'たいへんよくできました ◎';
+    else if(correct >= 8) stamp = 'よくできました ○';
+    else if(correct >= 5) stamp = 'もうすこし △';
+    else stamp = 'がんばろう ×';
+    $('r-stamp').textContent = stamp;
+
+    // 履歴
+    history.unshift({
+      date: new Date().toISOString().slice(0,16).replace('T',' '),
+      level, correct, total, avg
+    });
+    history = history.slice(0, 20);
+    save();
+  }
+
+  function save(){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify({history})); }catch(e){}
+  }
+  function load(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){ const d = JSON.parse(raw); history = d.history || []; }
+    }catch(e){}
+    renderHistory();
+  }
+  function renderHistory(){
+    const box = $('history');
+    if(!history.length){
+      box.innerHTML = '<p id="empty-hint" class="text-stone-400 italic">まだ履歴がありません。クイズに挑戦してみよう！</p>';
+      $('clear-history').classList.add('hidden');
+      return;
+    }
+    $('clear-history').classList.remove('hidden');
+    box.innerHTML = history.map(h => `
+      <div class="flex justify-between bg-amber-50 rounded p-2 border border-amber-200">
+        <span class="text-stone-500">${h.date}</span>
+        <span>Lv${h.level}</span>
+        <span class="font-bold">${h.correct}/${h.total}</span>
+        <span class="text-stone-500">⌀${h.avg}s</span>
+      </div>
+    `).join('');
+  }
+
+  document.querySelectorAll('.lvl-btn').forEach(b =>{
+    b.onclick = ()=> startQuiz(parseInt(b.dataset.level,10));
+  });
+  $('ans-submit').onclick = checkAnswer;
+  $('ans-num').addEventListener('keydown', e=>{ if(e.key==='Enter') checkAnswer(); });
+  $('ans-den').addEventListener('keydown', e=>{ if(e.key==='Enter') checkAnswer(); });
+  $('ans-int').addEventListener('keydown', e=>{ if(e.key==='Enter') checkAnswer(); });
+  $('skip').onclick = next;
+  $('quit').onclick = finish;
+  $('r-again').onclick = ()=> startQuiz(level);
+  $('r-home').onclick = ()=>{
+    resV.classList.add('hidden');
+    startV.classList.remove('hidden');
+    renderHistory();
+  };
+  $('clear-history').onclick = ()=>{
+    if(!confirm('履歴をすべて削除しますか？')) return;
+    history = []; save(); renderHistory();
+  };
+
+  load();
+})();
+</script>
+</body>
+</html>
